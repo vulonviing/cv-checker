@@ -1,0 +1,25 @@
+# Personal data — never commit real CVs or job descriptions
+/input/**
+!/input/.gitkeep
+/reports/**
+!/reports/.gitkeep
+
+# Safety net — CV/JD binaries never belong in this repo, wherever they land
+*.pdf
+*.docx
+*.doc
+*.rtf
+
+# Vendoring scratch space
+/vendor_tmp/
+
+# Local agent/editor state & secrets
+.env
+.env.*
+.claude/settings.local.json
+.codex/
+*.local.json
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

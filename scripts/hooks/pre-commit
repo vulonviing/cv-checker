@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Blocks accidental commits of personal CV data. Optional but recommended —
+# install with scripts/install-hooks.sh (or .ps1 on Windows).
+# Bypass deliberately with: git commit --no-verify
+set -euo pipefail
+
+staged="$(git diff --cached --name-only --diff-filter=ACM)"
+[ -z "$staged" ] && exit 0
+
+fail=0
+
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+
+  case "$f" in
+    input/*|reports/*)
+      if [ "$(basename "$f")" != ".gitkeep" ]; then
+        echo "pre-commit: refusing to commit personal-data path: $f" >&2
+        fail=1
+      fi
+      ;;
+  esac
+
+  case "$f" in
+    *.pdf|*.docx|*.doc|*.rtf)
+      echo "pre-commit: refusing to commit resume/CV-shaped binary: $f" >&2
+      fail=1
+      ;;
+  esac
+done <<< "$staged"
+
+# Scan staged text content for emails/phone numbers as a second line of defense.
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  case "$f" in
+    input/*|reports/*|*.pdf|*.docx|*.doc|*.rtf) continue ;;
+  esac
+  content="$(git show ":$f" 2>/dev/null || true)"
+  [ -z "$content" ] && continue
+  if echo "$content" | grep -qE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'; then
+    echo "pre-commit: possible email address found in $f" >&2
+    fail=1
+  fi
+  if echo "$content" | grep -qE '(\+90|0)[0-9 ()-]{9,14}[0-9]'; then
+    echo "pre-commit: possible phone number found in $f" >&2
+    fail=1
+  fi
+done <<< "$staged"
+
+if [ "$fail" -ne 0 ]; then
+  echo "" >&2
+  echo "Commit blocked. If this is a false positive, use: git commit --no-verify" >&2
+  exit 1
+fi
+
+exit 0
